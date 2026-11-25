@@ -1,0 +1,31 @@
+[submodule "engines/fcdm"]
+	path = engines/fcdm
+	url = https://github.com/robertpelloni/fcdm.git
+[submodule "engines/planet_fitness_stepmaniax_agent"]
+	path = engines/planet_fitness_stepmaniax_agent
+	url = https://github.com/robertpelloni/planet_fitness_stepmaniax_agent.git
+[submodule "engines/stepmania"]
+	path = engines/stepmania
+	url = https://github.com/robertpelloni/stepmania.git
+[submodule "engines/itgmania"]
+	path = engines/itgmania
+	url = https://github.com/robertpelloni/itgmania.git
+[submodule "engines/Simply-Love-SM5"]
+	path = engines/Simply-Love-SM5
+	url = https://github.com/robertpelloni/Simply-Love-SM5.git
+	branch = itgmania-release
+[submodule "engines/arrowvortex"]
+	path = engines/arrowvortex
+	url = https://github.com/robertpelloni/arrowvortex.git
+	branch = release
+[submodule "engines/ddc"]
+	path = engines/ddc
+	url = https://github.com/robertpelloni/ddc.git
+	branch = master
+[submodule "engines/ddc_onset"]
+	path = engines/ddc_onset
+	url = https://github.com/robertpelloni/ddc_onset.git
+[submodule "engines/ffr-difficulty-model"]
+	path = engines/ffr-difficulty-model
+	url = https://github.com/robertpelloni/ffr-difficulty-model.git
+	branch = master

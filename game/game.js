@@ -1,0 +1,97 @@
+// HyperBeat playfield: fixed-timestep (200 Hz) simulation, render decoupled via rAF.
+// Inputs land in a timestamped lossless queue from the event handlers - the sim
+// consumes them in order, so a busy frame can never eat a pad hit.
+import { generateSet, toSM } from './simgen.js';
+import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
+
+const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
+const LANE_W = canvas.width / 4, HIT_Y = canvas.height - 90, LEAD = 1.4;
+const $ = id => document.getElementById(id);
+const ARROWS = ['\u2190', '\u2193', '\u2191', '\u2192'];
+
+let chart = generateSet({ bpm: 140, minutes: 60, seed: 1 });
+let keeper = new ScoreKeeper();
+let queue = new InputQueue(() => perfNow());
+let audioCtx = null, startAt = 0, playing = false;
+let simTime = 0, lastFrame = 0, frames = 0, fpsAt = performance.now();
+
+function perfNow() { return audioCtx ? (audioCtx.currentTime - startAt) * 1000 : performance.now(); }
+function songSec() { return audioCtx ? audioCtx.currentTime - startAt : 0; }
+
+function stepSim(dt) {
+  simTime += dt;
+  const inputs = queue.drain(simTime * 1000);
+  if (inputs.length) {
+    const res = consumeInputs(chart, keeper, inputs, i => i.at / 1000);
+    const judged = res.find(r => r.judge);
+    if (judged) $('judgeNow').textContent = `${judged.judge.name} (${judged.deltaMs}ms)`;
+    updateHud();
+  }
+  if (sweepMisses(chart, keeper, simTime)) updateHud();
+}
+function updateHud() {
+  const s = keeper.snapshot();
+  $('score').textContent = s.score; $('combo').textContent = s.combo; $('health').textContent = s.health;
+  const mm = Math.floor(simTime / 60), ss = Math.floor(simTime % 60);
+  $('clock').textContent = `${mm}:${String(ss).padStart(2, '0')} / ${chart.minutes}:00`;
+}
+function draw() {
+  const t = simTime;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? '#0f1a0f' : '#122212';
+    ctx.fillRect(i * LANE_W, 0, LANE_W - 2, canvas.height);
+    ctx.fillStyle = '#4ade80'; ctx.font = '28px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(ARROWS[i], i * LANE_W + LANE_W / 2, HIT_Y + 34); ctx.textAlign = 'left';
+  }
+  ctx.fillStyle = '#4ade80'; ctx.fillRect(0, HIT_Y, canvas.width, 3);
+  for (const n of chart.notes) {
+    if (n.hit) continue;
+    const dt = n.time - t;
+    if (dt > LEAD) break;
+    if (dt < -0.3) continue;
+    const y = HIT_Y - (dt / LEAD) * HIT_Y;
+    ctx.fillStyle = n.jump ? '#facc15' : '#7ef0a0';
+    ctx.beginPath(); ctx.arc(n.lane * LANE_W + LANE_W / 2, y, 20, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0a0f0a'; ctx.font = '20px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(ARROWS[n.lane], n.lane * LANE_W + LANE_W / 2, y + 7); ctx.textAlign = 'left';
+  }
+}
+function frame(ts) {
+  if (!playing) return;
+  const target = songSec();
+  while (simTime < target) stepSim(Math.min(0.005, target - simTime)); // 200 Hz fixed steps
+  draw();
+  frames++;
+  if (ts - fpsAt >= 500) { $('fps').textContent = Math.round(frames * 1000 / (ts - fpsAt)); frames = 0; fpsAt = ts; }
+  if (simTime > chart.durationSec) { playing = false; $('judgeNow').textContent = 'SET COMPLETE'; return; }
+  requestAnimationFrame(frame);
+}
+async function start() {
+  if (!audioCtx) audioCtx = new AudioContext();
+  await audioCtx.resume();
+  keeper = new ScoreKeeper(); queue = new InputQueue(() => perfNow());
+  for (const n of chart.notes) { n.hit = false; n.missed = false; }
+  simTime = 0; startAt = audioCtx.currentTime + 1;
+  playing = true; requestAnimationFrame(frame);
+}
+addEventListener('keydown', e => {
+  const lane = LANE_KEYS[e.code];
+  if (e.code === 'Enter') { start(); return; }
+  if (lane === undefined || e.repeat) return;
+  e.preventDefault();
+  queue.push(lane); // timestamped at arrival; consumed by the sim - never dropped
+});
+$('genBtn').onclick = () => {
+  chart = generateSet({ bpm: Number($('bpm').value), minutes: Number($('minutes').value), seed: Number($('seed').value) });
+  keeper = new ScoreKeeper(); simTime = 0; updateHud(); draw();
+  $('judgeNow').textContent = `SET GENERATED: ${chart.notes.length} arrows`;
+};
+$('smBtn').onclick = () => {
+  const blob = new Blob([toSM(chart)], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'hyperbeat_set.sm'; a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('startBtn').onclick = start;
+updateHud(); draw();
