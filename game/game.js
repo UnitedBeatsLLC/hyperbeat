@@ -4,6 +4,10 @@
 import { generateSet, toSM } from './simgen.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
 import { PadPoller } from './pad.js';
+import { measureOffsetMs, combineOffsets, CALIBRATION_CLICKS, CALIBRATION_INTERVAL_MS } from './calibration.js';
+
+let offsetMs = Number(localStorage.getItem('hyperbeat.offsetMs') || 0);
+let calibrating = null; // { clicks:[ms], taps:[ms] }
 
 const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
 const LANE_W = canvas.width / 4, HIT_Y = canvas.height - 90, LEAD = 1.4;
@@ -25,7 +29,7 @@ function stepSim(dt) {
   simTime += dt;
   const inputs = queue.drain(simTime * 1000);
   if (inputs.length) {
-    const res = consumeInputs(chart, keeper, inputs, i => i.at / 1000);
+    const res = consumeInputs(chart, keeper, inputs, i => i.at / 1000 - offsetMs / 1000);
     const judged = res.find(r => r.judge);
     if (judged) $('judgeNow').textContent = `${judged.judge.name} (${judged.deltaMs}ms)`;
     updateHud();
@@ -98,4 +102,32 @@ $('smBtn').onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 $('startBtn').onclick = start;
+$('offsetVal').textContent = offsetMs;
+$('calBtn').onclick = async () => {
+  if (!audioCtx) audioCtx = new AudioContext();
+  await audioCtx.resume();
+  const t0 = performance.now() + 600;
+  calibrating = { clicks: Array.from({ length: CALIBRATION_CLICKS }, (_, i) => t0 + i * CALIBRATION_INTERVAL_MS), taps: [] };
+  $('judgeNow').textContent = 'CALIBRATING - tap any lane on each click';
+  calibrating.clicks.forEach((c, i) => setTimeout(() => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = i === CALIBRATION_CLICKS - 1 ? 1320 : 880;
+    g.gain.value = 0.08; o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.08);
+  }, c - performance.now()));
+  setTimeout(finishCalibration, CALIBRATION_CLICKS * CALIBRATION_INTERVAL_MS + 900);
+};
+function finishCalibration() {
+  if (!calibrating) return;
+  const { clicks, taps } = calibrating; calibrating = null;
+  if (taps.length < 4) { $('judgeNow').textContent = 'CALIBRATION FAILED - too few taps, try again'; return; }
+  const measured = measureOffsetMs(taps.slice(0, clicks.length), clicks.slice(0, taps.length));
+  offsetMs = combineOffsets(measured, (audioCtx.outputLatency || 0) * 1000);
+  localStorage.setItem('hyperbeat.offsetMs', String(offsetMs));
+  $('offsetVal').textContent = offsetMs;
+  $('judgeNow').textContent = `CALIBRATED: offset ${offsetMs}ms applied`;
+}
+addEventListener('keydown', e => {
+  if (calibrating && (LANE_KEYS[e.code] !== undefined)) calibrating.taps.push(performance.now());
+}, true);
 updateHud(); draw();
