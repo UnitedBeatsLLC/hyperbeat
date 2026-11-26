@@ -91,8 +91,9 @@ addEventListener('keydown', e => {
   queue.push(lane); // timestamped at arrival; consumed by the sim - never dropped
 });
 $('genBtn').onclick = () => {
-  chart = generateSet({ bpm: Number($('bpm').value), minutes: Number($('minutes').value), seed: Number($('seed').value) });
+  chart = generateSet({ bpm: Number($('bpm').value), minutes: Number($('minutes').value), seed: Number($('seed').value), targetMeter: Number($('meter').value) });
   keeper = new ScoreKeeper(); simTime = 0; updateHud(); draw();
+  $('meterOut').textContent = `Estimated meter: ${chart.estimatedMeter} (target ${chart.targetMeter})`;
   $('judgeNow').textContent = `SET GENERATED: ${chart.notes.length} arrows`;
 };
 $('smBtn').onclick = () => {

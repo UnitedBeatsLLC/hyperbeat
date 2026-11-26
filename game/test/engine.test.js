@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateSet, toSM, phaseAt } from '../simgen.js';
+import { generateSet, toSM, phaseAt, estimateDifficulty, densityScaleForMeter } from '../simgen.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, judgeFor } from '../engine.js';
 import { lanesFromPadState, PadPoller } from '../pad.js';
 
@@ -18,6 +18,17 @@ test('simgen: hour-long psytrance set at 140bpm is dense, beat-locked, determini
 test('simgen phases: peak denser than intro, breaks calmer', () => {
   assert.ok(phaseAt(0.14).density > phaseAt(0.01).density);
   assert.ok(phaseAt(0.22).density < phaseAt(0.14).density);
+});
+
+test('difficulty: denser charts meter higher; target meter scales generation', () => {
+  const easy = generateSet({ bpm: 140, minutes: 5, seed: 3, targetMeter: 4 });
+  const hard = generateSet({ bpm: 140, minutes: 5, seed: 3, targetMeter: 14 });
+  assert.ok(hard.notes.length > easy.notes.length, `${hard.notes.length} vs ${easy.notes.length}`);
+  assert.ok(estimateDifficulty(hard) > estimateDifficulty(easy));
+  assert.ok(estimateDifficulty(easy) >= 1 && estimateDifficulty(hard) <= 15);
+  assert.equal(densityScaleForMeter(null), 1);
+  assert.ok(densityScaleForMeter(14) > 1 && densityScaleForMeter(4) < 1);
+  assert.match(toSM(hard), new RegExp(`     ${estimateDifficulty(hard)}:`), 'sm meter defaults to estimated difficulty');
 });
 
 test('toSM exports a valid dance-single chart skeleton', () => {

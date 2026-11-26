@@ -20,3 +20,8 @@ SM5.2 and NotITG (modchart culture, Simply-Love lineage in `engines/Simply-Love-
 ## Roadmap
 
 P1: pad/gamepad input mapping + latency calibration wizard; P2: generator v2 (BPM detection from audio via ddc_onset, per-song generation instead of set-tempo); P3: engine export profiles (ITGmania/SM5 themes); P4: gym deployment profile with `engines/fcdm` calibration. Robert-confirm: commercial/gym licensing.
+
+## Generator v2 (0.4.0)
+
+Difficulty is estimated FFR-style (overall NPS blended with peak 10s NPS, squashed 1-15) and generation accepts a target meter that scales phase densities (offbeats unlock beyond peak at high targets). The estimate is a transparent formula proxy informed by the upstream models mirrored in engines/ - it is not those models, and the UI labels it 'estimated'.
+

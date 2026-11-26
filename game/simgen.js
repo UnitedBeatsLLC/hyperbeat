@@ -24,18 +24,21 @@ export function phaseAt(p) {
   return { name: 'break', density: 0.35, jumps: 0 };
 }
 
-export function generateSet({ bpm = 140, minutes = 60, seed = 1, title = 'Psytrance Set', artist = 'HyperBeat' } = {}) {
+export function generateSet({ bpm = 140, minutes = 60, seed = 1, title = 'Psytrance Set', artist = 'HyperBeat', targetMeter = null } = {}) {
   const rand = mulberry32(seed);
+  const scale = densityScaleForMeter(targetMeter);
   const totalBeats = Math.floor(bpm * minutes);
   const notes = [];
   let lastLane = -1;
   for (let beat = 0; beat < totalBeats; beat++) {
-    const phase = phaseAt(beat / totalBeats);
+    const phase0 = phaseAt(beat / totalBeats);
+    const phase = { ...phase0, density: Math.min(1, phase0.density * scale), jumps: phase0.jumps * (scale > 1 ? scale : 1) };
     const onBeat = beat % 1 === 0;
     if (!onBeat) continue;
-    // Beat grid only (fitness/mindless): every beat is a candidate; offbeats join at peak.
+    // Beat grid only (fitness/mindless): every beat is a candidate; offbeats join at peak,
+    // and in build/break too when a high target meter asks for more work.
     const candidates = [beat];
-    if (phase.name === 'peak') candidates.push(beat + 0.5);
+    if (phase.name === 'peak' || (scale >= 1.4 && phase.name !== 'intro')) candidates.push(beat + 0.5);
     for (const b of candidates) {
       if (rand() > phase.density) continue;
       // Avoid 3+ repeats of the same lane in a row; keep it flowing side to side.
@@ -51,12 +54,42 @@ export function generateSet({ bpm = 140, minutes = 60, seed = 1, title = 'Psytra
     }
   }
   notes.sort((a, b) => a.time - b.time || a.lane - b.lane);
-  return { title, artist, bpm, minutes, seed, durationSec: minutes * 60, notes };
+  const out = { title, artist, bpm, minutes, seed, targetMeter, durationSec: minutes * 60, notes };
+  out.estimatedMeter = estimateDifficulty(out);
+  return out;
+}
+
+// Difficulty estimation, FFR-style (engines/ffr-difficulty-model lineage):
+// a chart's meter tracks its note density - overall notes/sec blended with
+// the densest 10-second window, squashed onto a 1..15 scale. This is a
+// transparent proxy for the learned upstream model, not the model itself.
+export function estimateDifficulty(chart) {
+  if (!chart.notes.length || !chart.durationSec) return 1;
+  const overall = chart.notes.length / chart.durationSec;
+  let peak = 0;
+  const times = chart.notes.map(n => n.time);
+  for (let i = 0; i < times.length; i++) {
+    let j = i;
+    while (j < times.length && times[j] - times[i] < 10) j++;
+    peak = Math.max(peak, (j - i) / 10);
+  }
+  const blended = overall * 0.6 + peak * 0.4;
+  const meter = Math.round(1 + 14 / (1 + Math.exp(-(blended - 3.2) / 1.1)));
+  return Math.min(15, Math.max(1, meter));
+}
+
+// Target-meter generation: scale phase densities (and unlock offbeats in
+// build/break at higher targets) so the produced chart lands near the ask.
+// Deterministic: density scaling happens before the seeded draws.
+export function densityScaleForMeter(targetMeter) {
+  if (!targetMeter) return 1;
+  return Math.min(2.2, Math.max(0.35, targetMeter / 9));
 }
 
 // Export a StepMania .sm (dance-single, one chart) - compatible with the
 // stepmania/itgmania engines under ../engines for pad play.
-export function toSM(chart, { difficulty = 'Challenge', meter = 9 } = {}) {
+export function toSM(chart, { difficulty = 'Challenge', meter = null } = {}) {
+  meter = meter ?? estimateDifficulty(chart);
   const rowsPerMeasure = 4; // quarter-note rows; half-beats fold into 8 rows when present
   const beats = new Map();
   for (const n of chart.notes) {
