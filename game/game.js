@@ -3,6 +3,7 @@
 // consumes them in order, so a busy frame can never eat a pad hit.
 import { generateSet, toSM } from './simgen.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
+import { PadPoller } from './pad.js';
 
 const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
 const LANE_W = canvas.width / 4, HIT_Y = canvas.height - 90, LEAD = 1.4;
@@ -12,6 +13,8 @@ const ARROWS = ['\u2190', '\u2193', '\u2191', '\u2192'];
 let chart = generateSet({ bpm: 140, minutes: 60, seed: 1 });
 let keeper = new ScoreKeeper();
 let queue = new InputQueue(() => perfNow());
+const pad = new PadPoller(queue);
+addEventListener('gamepadconnected', e => { pad.connect(e.gamepad.index); $('judgeNow').textContent = `PAD CONNECTED: ${e.gamepad.id.slice(0, 40)}`; });
 let audioCtx = null, startAt = 0, playing = false;
 let simTime = 0, lastFrame = 0, frames = 0, fpsAt = performance.now();
 
@@ -59,6 +62,7 @@ function draw() {
 }
 function frame(ts) {
   if (!playing) return;
+  pad.poll(navigator.getGamepads ? navigator.getGamepads() : [], perfNow());
   const target = songSec();
   while (simTime < target) stepSim(Math.min(0.005, target - simTime)); // 200 Hz fixed steps
   draw();
@@ -70,7 +74,7 @@ function frame(ts) {
 async function start() {
   if (!audioCtx) audioCtx = new AudioContext();
   await audioCtx.resume();
-  keeper = new ScoreKeeper(); queue = new InputQueue(() => perfNow());
+  keeper = new ScoreKeeper(); queue = new InputQueue(() => perfNow()); pad.queue = queue;
   for (const n of chart.notes) { n.hit = false; n.missed = false; }
   simTime = 0; startAt = audioCtx.currentTime + 1;
   playing = true; requestAnimationFrame(frame);

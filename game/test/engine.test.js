@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSet, toSM, phaseAt } from '../simgen.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, judgeFor } from '../engine.js';
+import { lanesFromPadState, PadPoller } from '../pad.js';
 
 test('simgen: hour-long psytrance set at 140bpm is dense, beat-locked, deterministic', () => {
   const a = generateSet({ bpm: 140, minutes: 60, seed: 42 });
@@ -34,6 +35,25 @@ test('input queue is lossless and ordered (never pad fault)', () => {
   const out = q.drain(499);
   assert.equal(out.length, 500);
   assert.deepEqual(out.slice(0, 4).map(x => x.lane), [0, 1, 2, 3]);
+});
+
+test('pad mapping: dpad buttons and axis-cross both resolve to lanes', () => {
+  const byButton = lanesFromPadState({ buttons: Object.assign([], { 14: { pressed: true }, 12: { pressed: true } }) });
+  assert.deepEqual([...byButton].sort(), [0, 2]);
+  const byAxis = lanesFromPadState({ axes: [0.9, -0.9] });
+  assert.deepEqual([...byAxis].sort((a, b) => a - b), [2, 3]);
+});
+
+test('pad poller: edge-only, held panel never repeats, presses queue in order', () => {
+  let t = 0; const q = new InputQueue(() => t);
+  const poller = new PadPoller(q);
+  const pad = { buttons: Object.assign([], { 15: { pressed: true } }), axes: [0, 0] };
+  assert.equal(poller.poll([pad], t), 1);
+  assert.equal(poller.poll([pad], t), 0, 'held panel does not repeat');
+  pad.buttons[15].pressed = false; poller.poll([pad], t);
+  pad.buttons[15].pressed = true;
+  assert.equal(poller.poll([pad], t), 1, 're-press after release registers');
+  assert.deepEqual(q.drain(0).map(x => x.lane), [3, 3]);
 });
 
 test('judgement windows and consume: fast repeat taps in one lane both register', () => {
