@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "description": "HyperBeat fitness dance game: psytrance simfile generation + 100fps, lossless-input arrow play.",
-  "scripts": { "start": "node server.js", "test": "node --test test/engine.test.js test/calibration.test.js test/smparse.test.js" },
+  "scripts": { "start": "node server.js", "test": "node --test test/engine.test.js test/calibration.test.js test/smparse.test.js test/kiosk.test.js" },
   "engines": { "node": ">=22" }
 }

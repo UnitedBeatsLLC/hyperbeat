@@ -5,6 +5,10 @@ import { generateSet, toSM } from './simgen.js';
 import { roundTrips } from './smparse.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
 import { PadPoller } from './pad.js';
+import { parseKioskConfig, SessionSummary } from './kiosk.js';
+
+const kioskCfg = parseKioskConfig(location.search);
+const summary = new SessionSummary();
 import { measureOffsetMs, combineOffsets, CALIBRATION_CLICKS, CALIBRATION_INTERVAL_MS } from './calibration.js';
 
 let offsetMs = Number(localStorage.getItem('hyperbeat.offsetMs') || 0);
@@ -26,6 +30,18 @@ let simTime = 0, lastFrame = 0, frames = 0, fpsAt = performance.now();
 function perfNow() { return audioCtx ? (audioCtx.currentTime - startAt) * 1000 : performance.now(); }
 function songSec() { return audioCtx ? audioCtx.currentTime - startAt : 0; }
 
+let summaryPrev = { counts: {}, score: 0 };
+function feedSummary() {
+  // Feed the session summary from judgement/score deltas since the last step.
+  for (const name of Object.keys(keeper.counts)) {
+    const delta = keeper.counts[name] - (summaryPrev.counts[name] || 0);
+    for (let i = 0; i < delta; i++) summary.record(name, 0, keeper.maxCombo);
+  }
+  summary.score = keeper.score;
+  summary.maxCombo = Math.max(summary.maxCombo, keeper.maxCombo);
+  summaryPrev = { counts: { ...keeper.counts }, score: keeper.score };
+}
+
 function stepSim(dt) {
   simTime += dt;
   const inputs = queue.drain(simTime * 1000);
@@ -36,6 +52,7 @@ function stepSim(dt) {
     updateHud();
   }
   if (sweepMisses(chart, keeper, simTime)) updateHud();
+  feedSummary();
 }
 function updateHud() {
   const s = keeper.snapshot();
@@ -73,12 +90,20 @@ function frame(ts) {
   draw();
   frames++;
   if (ts - fpsAt >= 500) { $('fps').textContent = Math.round(frames * 1000 / (ts - fpsAt)); frames = 0; fpsAt = ts; }
-  if (simTime > chart.durationSec) { playing = false; $('judgeNow').textContent = 'SET COMPLETE'; return; }
+  if (simTime > chart.durationSec) {
+    playing = false;
+    $('judgeNow').textContent = 'SET COMPLETE';
+    const s = summary.finish(performance.now(), chart.notes.length);
+    $('summaryOut').textContent = `Session: ${s.activeMin} min active - ${s.hits} hits / ${s.misses} misses (${s.accuracy}% accuracy) - score ${s.score} - best combo ${s.maxCombo} - est. ${s.estKcal} kcal (estimate, 75kg @ MET 7)`;
+    return;
+  }
   requestAnimationFrame(frame);
 }
 async function start() {
   if (!audioCtx) audioCtx = new AudioContext();
   await audioCtx.resume();
+  summary.start(performance.now());
+  summaryPrev = { counts: {}, score: 0 };
   keeper = new ScoreKeeper(); queue = new InputQueue(() => perfNow()); pad.queue = queue;
   for (const n of chart.notes) { n.hit = false; n.missed = false; }
   simTime = 0; startAt = audioCtx.currentTime + 1;
@@ -109,6 +134,20 @@ $('smBtn').onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 $('startBtn').onclick = start;
+async function enterKiosk() {
+  chart = generateSet({ bpm: kioskCfg.bpm, minutes: kioskCfg.minutes, seed: kioskCfg.seed, targetMeter: kioskCfg.targetMeter });
+  $('bpm').value = kioskCfg.bpm; $('minutes').value = kioskCfg.minutes; $('seed').value = kioskCfg.seed; $('meter').value = kioskCfg.targetMeter;
+  $('meterOut').textContent = `Estimated meter: ${chart.estimatedMeter} (target ${chart.targetMeter}) - kiosk set ready`;
+  document.body.classList.add('kiosk');
+  try { await document.documentElement.requestFullscreen(); } catch { /* fullscreen needs a gesture on some browsers - the click qualifies */ }
+  await start();
+}
+$('kioskBtn').onclick = enterKiosk;
+if (kioskCfg.kiosk) {
+  chart = generateSet({ bpm: kioskCfg.bpm, minutes: kioskCfg.minutes, seed: kioskCfg.seed, targetMeter: kioskCfg.targetMeter });
+  $('meterOut').textContent = `Kiosk config loaded (est. meter ${chart.estimatedMeter}) - press START or use autoplay next visit`;
+  if (kioskCfg.autoplay) enterKiosk();
+}
 $('offsetVal').textContent = offsetMs;
 $('calBtn').onclick = async () => {
   if (!audioCtx) audioCtx = new AudioContext();

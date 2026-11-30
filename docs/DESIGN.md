@@ -25,3 +25,8 @@ P1: pad/gamepad input mapping + latency calibration wizard; P2: generator v2 (BP
 
 Difficulty is estimated FFR-style (overall NPS blended with peak 10s NPS, squashed 1-15) and generation accepts a target meter that scales phase densities (offbeats unlock beyond peak at high targets). The estimate is a transparent formula proxy informed by the upstream models mirrored in engines/ - it is not those models, and the UI labels it 'estimated'.
 
+
+## Gym/kiosk profile (0.6.0)
+
+Boot a gym machine with `game/?autoplay=1&bpm=140&minutes=60&meter=9` - it generates and starts fullscreen with no clicking (autoplay policies may still require one tap for audio; the KIOSK MODE button is that tap). Every set ends with a session summary (active minutes, hit/miss accuracy, score, best combo, and a clearly-labeled kcal estimate). Pair with engines/fcdm hardware calibration for pad deployments.
+

@@ -8,3 +8,6 @@ aside { display:flex; flex-direction:column; gap:.5rem; min-width:230px; }
 .small { font-size:.8rem; color:#9db89d; }
 button { background:#4ade80; border:0; border-radius:.4rem; padding:.6rem; font-weight:700; cursor:pointer; }
 input { width:4.5rem; }
+body.kiosk { font-size:1.35rem; }
+body.kiosk aside { min-width:300px; }
+body.kiosk canvas { width:min(92vw, 560px); height:auto; }
