@@ -2,6 +2,7 @@
 // Inputs land in a timestamped lossless queue from the event handlers - the sim
 // consumes them in order, so a busy frame can never eat a pad hit.
 import { generateSet, toSM } from './simgen.js';
+import { roundTrips } from './smparse.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
 import { PadPoller } from './pad.js';
 import { measureOffsetMs, combineOffsets, CALIBRATION_CLICKS, CALIBRATION_INTERVAL_MS } from './calibration.js';
@@ -97,7 +98,12 @@ $('genBtn').onclick = () => {
   $('judgeNow').textContent = `SET GENERATED: ${chart.notes.length} arrows`;
 };
 $('smBtn').onclick = () => {
-  const blob = new Blob([toSM(chart)], { type: 'text/plain' });
+  const sm = toSM(chart);
+  const rt = roundTrips(chart, sm);
+  $('meterOut').textContent = rt.ok
+    ? `.sm verified: ${rt.got} notes round-trip intact (meter ${chart.estimatedMeter})`
+    : `.sm WARNING: round-trip mismatch ${rt.got}/${rt.expected} notes`;
+  const blob = new Blob([sm], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'hyperbeat_set.sm'; a.click();
   URL.revokeObjectURL(a.href);
