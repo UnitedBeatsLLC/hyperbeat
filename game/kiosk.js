@@ -35,7 +35,7 @@ export class SessionSummary {
   }
   finish(nowMs, totalNotes) {
     this.endedAt = nowMs;
-    const activeSec = this.startedAt ? Math.max(0, Math.round((nowMs - this.startedAt) / 1000)) : 0;
+    const activeSec = this.startedAt != null ? Math.max(0, Math.round((nowMs - this.startedAt) / 1000)) : 0;
     const accuracy = this.judged ? Math.round((this.hits / this.judged) * 1000) / 10 : 0;
     return {
       activeSec,
