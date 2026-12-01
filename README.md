@@ -16,7 +16,7 @@ HyperBeat is the fitness dance game: plug in a pad (or keyboard), generate an ho
 node game/server.js   # http://localhost:4175
 ```
 
-Arrows or WASD. Generate a set (BPM/minutes/seed), download the `.sm`, or play it right in the browser.
+Arrows or WASD. Generate a set (BPM/minutes/seed), download the `.sm`, or play it right in the browser. **Song mode:** load any audio file — its tempo is detected on-device (onset-envelope + autocorrelation, `game/bpmdetect.js`), the BPM/length fields fill in, a chart is generated for the track, and the song plays as the set's music. The detected BPM is editable (candidates listed) in case the octave guesses wrong.
 
 ## Engines (submodules under `engines/`, init on demand)
 

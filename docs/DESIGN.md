@@ -19,7 +19,11 @@ SM5.2 and NotITG (modchart culture, Simply-Love lineage in `engines/Simply-Love-
 
 ## Roadmap
 
-P1: pad/gamepad input mapping + latency calibration wizard; P2: generator v2 (BPM detection from audio via ddc_onset, per-song generation instead of set-tempo); P3: engine export profiles (ITGmania/SM5 themes); P4: gym deployment profile with `engines/fcdm` calibration. Robert-confirm: commercial/gym licensing.
+P1 (done 0.2.0/0.3.0): pad/gamepad input mapping + latency calibration wizard; P2 (done 0.4.0 generator v2, 0.7.0 audio-BPM per-song charts): BPM detection from audio (ddc_onset lineage: onset-envelope flux + autocorrelation with tempo prior, `game/bpmdetect.js`, on-device, no uploads); P3: engine export profiles (ITGmania/SM5 themes); P4: gym deployment profile with `engines/fcdm` calibration. Robert-confirm: commercial/gym licensing.
+
+## Audio BPM detection (0.7.0)
+
+Load a song and HyperBeat charts it: decode -> mono mixdown -> log-energy onset flux (10ms hop) -> mean-removed autocorrelation over the 60-200 BPM lag window -> tempo-prior scoring (log-normal around 120 BPM) with parabolic lag refinement. Confidence is peak prominence; the top-3 octave family is exposed as candidates and the detected BPM lands in the editable input, so a rare half/double miss is one field edit from correct. Fully deterministic and Node-tested against synthetic click tracks (9 tests: 96/128/140 detection, 87-not-doubled, noise confidence, graceful degradation).
 
 ## Generator v2 (0.4.0)
 

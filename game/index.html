@@ -13,10 +13,12 @@
     <div class="stat">SCORE <strong id="score">0</strong> · COMBO <strong id="combo">0</strong></div>
     <div class="stat">HEALTH <strong id="health">100</strong> · SET <span id="clock">0:00</span></div>
     <div class="stat" id="judgeNow">READY</div>
-    <label>BPM <input id="bpm" type="number" value="140" min="100" max="170"></label>
+    <label>BPM <input id="bpm" type="number" value="140" min="60" max="200"></label>
     <label>Minutes <input id="minutes" type="number" value="60" min="1" max="90"></label>
     <label>Seed <input id="seed" type="number" value="1"></label>
     <label>Target meter (1-15) <input id="meter" type="number" value="9" min="1" max="15"></label>
+    <label>Load a song <input id="audioFile" type="file" accept="audio/*"></label>
+    <div class="stat small" id="songOut">No song loaded - sets generate silent at the tempo above. Load a track and its BPM + length are detected and charted (ddc_onset-style onset detection).</div>
     <div class="stat small" id="meterOut">Estimated meter: -</div>
     <button id="genBtn">GENERATE SET</button>
     <button id="startBtn">START (Enter)</button>

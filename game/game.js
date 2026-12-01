@@ -2,6 +2,7 @@
 // Inputs land in a timestamped lossless queue from the event handlers - the sim
 // consumes them in order, so a busy frame can never eat a pad hit.
 import { generateSet, toSM } from './simgen.js';
+import { detectBPM, toMono } from './bpmdetect.js';
 import { roundTrips } from './smparse.js';
 import { InputQueue, ScoreKeeper, consumeInputs, sweepMisses, LANE_KEYS } from './engine.js';
 import { PadPoller } from './pad.js';
@@ -25,6 +26,7 @@ let queue = new InputQueue(() => perfNow());
 const pad = new PadPoller(queue);
 addEventListener('gamepadconnected', e => { pad.connect(e.gamepad.index); $('judgeNow').textContent = `PAD CONNECTED: ${e.gamepad.id.slice(0, 40)}`; });
 let audioCtx = null, startAt = 0, playing = false;
+let musicBuffer = null, musicSource = null, songName = null;
 let simTime = 0, lastFrame = 0, frames = 0, fpsAt = performance.now();
 
 function perfNow() { return audioCtx ? (audioCtx.currentTime - startAt) * 1000 : performance.now(); }
@@ -107,6 +109,13 @@ async function start() {
   keeper = new ScoreKeeper(); queue = new InputQueue(() => perfNow()); pad.queue = queue;
   for (const n of chart.notes) { n.hit = false; n.missed = false; }
   simTime = 0; startAt = audioCtx.currentTime + 1;
+  if (musicBuffer) {
+    if (musicSource) { try { musicSource.stop(); } catch { /* already stopped */ } }
+    musicSource = audioCtx.createBufferSource();
+    musicSource.buffer = musicBuffer;
+    musicSource.connect(audioCtx.destination);
+    musicSource.start(startAt);
+  }
   playing = true; requestAnimationFrame(frame);
 }
 addEventListener('keydown', e => {
@@ -117,7 +126,7 @@ addEventListener('keydown', e => {
   queue.push(lane); // timestamped at arrival; consumed by the sim - never dropped
 });
 $('genBtn').onclick = () => {
-  chart = generateSet({ bpm: Number($('bpm').value), minutes: Number($('minutes').value), seed: Number($('seed').value), targetMeter: Number($('meter').value) });
+  chart = generateSet({ bpm: Number($('bpm').value), minutes: Number($('minutes').value), seed: Number($('seed').value), targetMeter: Number($('meter').value), title: songName || 'Psytrance Set' });
   keeper = new ScoreKeeper(); simTime = 0; updateHud(); draw();
   $('meterOut').textContent = `Estimated meter: ${chart.estimatedMeter} (target ${chart.targetMeter})`;
   $('judgeNow').textContent = `SET GENERATED: ${chart.notes.length} arrows`;
@@ -134,6 +143,30 @@ $('smBtn').onclick = () => {
   URL.revokeObjectURL(a.href);
 };
 $('startBtn').onclick = start;
+// Song mode: decode -> mono -> onset-envelope BPM detection -> chart the track.
+// The detected tempo lands in the editable BPM input, so a half/double octave
+// miss (or a remix) is one field edit away from a correct chart.
+$('audioFile').onchange = async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!audioCtx) audioCtx = new AudioContext();
+  try {
+    const buf = await audioCtx.decodeAudioData(await file.arrayBuffer());
+    musicBuffer = buf;
+    songName = file.name.replace(/\.[^.]+$/, '');
+    const channels = [];
+    for (let c = 0; c < buf.numberOfChannels; c++) channels.push(buf.getChannelData(c));
+    const { bpm, confidence, candidates } = detectBPM(toMono(channels), buf.sampleRate);
+    const minutes = Math.min(90, Math.max(1, Math.round((buf.duration / 60) * 10) / 10));
+    if (bpm > 0) $('bpm').value = String(Math.round(bpm));
+    $('minutes').value = String(minutes);
+    const cand = candidates.map(c => c.bpm).join(' / ');
+    $('songOut').textContent = `Song: ${file.name} - detected ${bpm} BPM (${Math.round(confidence * 100)}% confidence, candidates ${cand}) - charting ${minutes} min. Adjust BPM if the arrows feel early/late.`;
+    $('genBtn').click();
+  } catch (err) {
+    $('songOut').textContent = `Could not decode ${file.name}: ${err.message}`;
+  }
+};
 async function enterKiosk() {
   chart = generateSet({ bpm: kioskCfg.bpm, minutes: kioskCfg.minutes, seed: kioskCfg.seed, targetMeter: kioskCfg.targetMeter });
   $('bpm').value = kioskCfg.bpm; $('minutes').value = kioskCfg.minutes; $('seed').value = kioskCfg.seed; $('meter').value = kioskCfg.targetMeter;
