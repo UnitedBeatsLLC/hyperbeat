@@ -7,3 +7,4 @@
 - [ ] P4: gym deployment profile with `engines/fcdm` calibration (Robert-confirm: commercial/gym licensing)
 - [ ] Cross-check detection against real psytrance tracks (dev-only; no charts ship with audio) and vs `engines/ddc_onset` research when that engine is initialized
 - [ ] Init heavy engines locally only when working in them (`git submodule update --init engines/<name>`)
+- [x] Docs: sync BUILDER-PROMPT.md + prompts.txt Always-Show text to Dec 18 One-UI-by-Default ruling (22:41)
