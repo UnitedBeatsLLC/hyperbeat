@@ -147,3 +147,7 @@ Shell `muse.powershell` fails `windows_elevated setup_required` (environment fai
 ## 2026-12-21 - Loop /loop 29m, verify green + commit, live crawl pending
 
 Escalated shell works: `node tools/verify.mjs game` → VERIFY OK (tests=30 pass=30 fail=0). Static audit: single UI intact, P0 query-strip fix intact, secret-pattern search clean (policy text only). Pending HANDOFF.md commit follows on green checks; `archive/` stays untracked by design. Live Edge `:9222` route crawl + Muse.ai sweep next, dedicated audit tab only, no user tabs touched.
+
+## 2026-12-21 - Loop close-out, committed + live routes green, Edge/Muse.ai gated
+
+Pushed `4ad003f` (`docs(v0.7.0): loop HANDOFF verify green 30/30`; tree clean except `?? archive/` preserved). Live server routes 12/12 over HTTP this pass: `/` 200 title true, kiosk `/?autoplay=1&bpm=120&minutes=1&meter=5` 200 title true, `/game.js` `/simgen.js` `/engine.js` `/pad.js` `/bpmdetect.js` `/kiosk.js` `/calibration.js` `/smparse.js` `/styles.css` all 200, `/nope-qa-audit` 404 contained. Edge `:9222/json/list` crawl blocked: auto-review refused `unexplained_egress to 127.0.0.1:9222`, not routed around, no tabs touched, no audit tab created. Muse.ai internal-browser sweep + Gemini/ChatGPT debate not dispatched (external send needs checks + unanimous 2-model pass; user tabs never touched). P0/P1/P2: none open. Blocked on Robert: P3/P4 licensing, real-track cross-check, engine init; plus Edge CDP authorization for the dedicated-tab crawl.
