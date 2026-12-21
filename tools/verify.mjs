@@ -6,15 +6,26 @@
 import { spawnSync } from 'node:child_process';
 
 const testDir = process.argv[2] || 'game';
-const r = spawnSync('npm', ['test'], { cwd: testDir, encoding: 'utf8', shell: true });
+// Single command string (not args array) with shell:true: same behavior,
+// avoids Node DEP0190 (passing args with shell:true is deprecated).
+const r = spawnSync('npm test', { cwd: testDir, encoding: 'utf8', shell: true });
 const out = (r.stdout || '') + (r.stderr || '');
-const m = out.match(/# tests (\d+)[\s\S]*?# pass (\d+)[\s\S]*?# fail (\d+)/);
-if (!m) {
+// Accepts both the classic TAP summary ("# tests N ... # pass N ... # fail N")
+// and the Node >=22 default spec reporter ("tests N ... pass N ... fail N",
+// lines prefixed with the info marker U+2139). Each count is matched on its
+// own summary line so digits inside test names (e.g. "128 BPM") can't skew it.
+const num = (label) => {
+  const line = out.match(new RegExp(`^[ \\t\\u2139#*+-]*${label}\\s+(\\d+)\\s*$`, 'im'));
+  return line ? Number(line[1]) : null;
+};
+const tests = num('tests');
+const pass = num('pass');
+const fail = num('fail');
+if (tests === null || pass === null || fail === null) {
   console.error(out.slice(-2000));
   console.error('VERIFY: could not parse TAP summary - treating as failure');
   process.exit(2);
 }
-const [, tests, pass, fail] = m.map(Number);
 console.log(`VERIFY ${testDir}: tests=${tests} pass=${pass} fail=${fail}`);
 if (tests === 0 || fail !== 0 || pass !== tests) {
   console.error(out.slice(-3000));
